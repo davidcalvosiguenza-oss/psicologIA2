@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PsicoAI</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+body { font-family: 'Segoe UI', sans-serif; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
+
+.markdown-body p { margin-bottom: 0.5rem; }
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-blue-100 to-purple-200 h-screen flex justify-center items-center text-gray-800">
+
+<div class="w-full max-w-3xl bg-white rounded-2xl flex flex-col h-[90vh] shadow-xl">
+
+<!-- HEADER -->
+<div class="bg-white border-b px-6 py-4 flex justify-between items-center">
+    
+    <div class="flex items-center gap-3">
+        <div class="bg-blue-400 w-10 h-10 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-brain text-white"></i>
+        </div>
+        <div>
+            <h1 class="font-bold text-lg">PsicoAI</h1>
+            <p class="text-xs text-gray-500">Tu espacio seguro 🧠💙</p>
+        </div>
+    </div>
+
+    <button onclick="limpiarChat()" class="text-gray-400 hover:text-red-400">
+        <i class="fa-solid fa-trash-can"></i>
+    </button>
+
+</div>
+
+<!-- CHAT -->
+<div id="caja-historial" class="flex-1 overflow-y-auto p-4 space-y-6">
+
+    <div class="flex items-start gap-4">
+        <div class="bg-blue-200 w-8 h-8 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-brain text-blue-600"></i>
+        </div>
+        <div class="bg-blue-100 px-4 py-3 rounded-xl max-w-[80%]">
+            Hola 😊 Me alegra que estés aquí.  
+            Puedes contarme cómo te sientes o qué te preocupa, estoy para escucharte.
+        </div>
+    </div>
+
+</div>
+
+<!-- INPUT -->
+<div class="p-4 border-t">
+
+    <div class="relative flex items-center">
+        <input id="input-mensaje"
+            class="w-full bg-gray-100 p-4 pr-14 rounded-full outline-none"
+            placeholder="Cuéntame cómo te sientes..."
+            onkeypress="manejarEnter(event)">
+        
+        <button id="btn-enviar"
+            onclick="enviarMensaje()"
+            class="absolute right-2 bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center hover:scale-105">
+            <i class="fa-solid fa-paper-plane text-white"></i>
+        </button>
+    </div>
+
+</div>
+
+</div>
+
+<script>
+const historial = document.getElementById("caja-historial");
+const input = document.getElementById("input-mensaje");
+const btn = document.getElementById("btn-enviar");
+
+marked.setOptions({ breaks: true });
+
+// ---------------- ENVIAR ----------------
+async function enviarMensaje() {
+    const texto = input.value.trim();
+    if (!texto) return;
+
+    añadirUsuario(texto);
+
+    input.value = "";
+    input.disabled = true;
+    btn.disabled = true;
+
+    const id = "msg-" + Date.now();
+    añadirBot("Estoy escuchando...", id);
+
+    try {
+        const res = await fetch("/chat", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ mensaje: texto })
+        });
+
+        const data = await res.json();
+
+        if (data.respuesta) {
+            document.getElementById(id).innerHTML =
+                `<div class="markdown-body">${marked.parse(data.respuesta)}</div>`;
+        } else {
+            document.getElementById(id).innerHTML = "Lo siento, hubo un problema.";
+        }
+
+    } catch {
+        document.getElementById(id).innerHTML = "No puedo conectarme ahora mismo.";
+    }
+
+    input.disabled = false;
+    btn.disabled = false;
+    input.focus();
+    scroll();
+}
+
+// ---------------- MENSAJES ----------------
+function añadirUsuario(texto) {
+    historial.innerHTML += `
+    <div class="flex justify-end gap-4">
+        <div class="bg-blue-500 text-white px-4 py-2 rounded-xl max-w-[80%]">${texto}</div>
+        <div class="bg-gray-300 w-8 h-8 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-user"></i>
+        </div>
+    </div>`;
+    scroll();
+}
+
+function añadirBot(texto, id) {
+    historial.innerHTML += `
+    <div class="flex gap-4">
+        <div class="bg-blue-200 w-8 h-8 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-brain text-blue-600"></i>
+        </div>
+        <div id="${id}" class="bg-blue-100 px-4 py-3 rounded-xl max-w-[80%]">${texto}</div>
+    </div>`;
+    scroll();
+}
+
+function scroll() {
+    historial.scrollTop = historial.scrollHeight;
+}
+
+// ---------------- ENTER ----------------
+function manejarEnter(e) {
+    if (e.key === "Enter" && !input.disabled) {
+        enviarMensaje();
+    }
+}
+
+// ---------------- RESET ----------------
+async function limpiarChat() {
+    await fetch("/reset", { method: "POST" });
+
+    historial.innerHTML = `
+    <div class="flex gap-4">
+        <div class="bg-blue-200 w-8 h-8 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-brain text-blue-600"></i>
+        </div>
+        <div class="bg-blue-100 px-4 py-3 rounded-xl">
+            Hemos empezado de nuevo 🌱 ¿Cómo te sientes ahora?
+        </div>
+    </div>`;
+}
+</script>
+
+</body>
+</html>
